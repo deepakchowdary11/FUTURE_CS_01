@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhishGuard | Email Threat Analysis Platform</title>
+    <meta name="description" content="Professional SOC-grade phishing email analysis and security awareness tool.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f0f0f;
+            --surface: #1a1a1a;
+            --border: #2a2a2a;
+            --text-primary: #f0f0f0;
+            --text-muted: #888888;
+            --text-label: #a0a0a0;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --success: #16a34a;
+            --accent: #3b82f6;
+            --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+            --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-primary);
+            font-family: var(--font-ui);
+            font-size: 15px;
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* Top Nav */
+        header {
+            height: 60px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            gap: 16px;
+        }
+
+        .logo {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 18px;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+        }
+
+        .logo::after {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 4px;
+            background: var(--danger);
+            border-radius: 50%;
+            margin-left: 4px;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-left: 1px solid var(--border);
+            padding-left: 16px;
+        }
+
+        .api-key-container {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .api-key-input {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 11px;
+            padding: 4px 8px;
+            width: 200px;
+        }
+
+        /* Main Layout */
+        main {
+            display: flex;
+            min-height: calc(100vh - 60px - 400px); /* Adjust based on footer */
+            border-bottom: 1px solid var(--border);
+        }
+
+        .panel {
+            padding: 24px;
+        }
+
+        /* Left Panel: Input */
+        .input-panel {
+            width: 40%;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .section-label {
+            font-size: 11px;
+            color: var(--text-label);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        textarea {
+            width: 100%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 13px;
+            padding: 12px;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus {
+            border-color: var(--accent);
+        }
+
+        #email-content {
+            min-height: 300px;
+        }
+
+        #email-headers {
+            min-height: 100px;
+        }
+
+        .analyze-btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            padding: 12px;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+
+        .analyze-btn:hover {
+            background: #222;
+            border-color: var(--text-muted);
+        }
+
+        .analyze-btn:active {
+            transform: translateY(1px);
+        }
+
+        .demo-btn {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            padding: 8px;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 11px;
+            margin-top: 10px;
+            transition: all 0.2s;
+        }
+
+        .demo-btn:hover {
+            color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .disclaimer {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-align: center;
+            margin-top: 8px;
+        }
+
+        /* Right Panel: Output */
+        .output-panel {
+            width: 60%;
+            background: #0a0a0a;
+            overflow-y: auto;
+        }
+
+        #terminal-output {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 24px;
+            display: none;
+        }
+
+        .terminal-line {
+            margin-bottom: 4px;
+        }
+
+        #results-container {
+            display: none;
+        }
+
+        .verdict-banner {
+            width: 100%;
+            padding: 16px;
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 32px;
+            text-align: center;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+        }
+
+        .verdict-safe { color: var(--success); border-color: var(--success); }
+        .verdict-suspicious { color: var(--warning); border-color: var(--warning); }
+        .verdict-phishing { color: var(--danger); border-color: var(--danger); }
+
+        .risk-score-container {
+            margin-bottom: 32px;
+        }
+
+        .risk-score-bar {
+            height: 8px;
+            background: var(--surface);
+            width: 100%;
+            position: relative;
+            margin-top: 8px;
+        }
+
+        .risk-score-fill {
+            height: 100%;
+            width: 0%;
+            transition: width 1s ease-out;
+        }
+
+        .indicators-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 32px;
+        }
+
+        .indicator-row {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 12px 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        .indicator-row.reveal {
+            opacity: 1;
+            transform: translateY(0);
+            transition: all 0.3s ease-out;
+        }
+
+        .indicator-icon {
+            width: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .indicator-name {
+            flex: 1;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .severity-badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            font-family: var(--font-mono);
+            text-transform: uppercase;
+            border: 1px solid currentColor;
+        }
+
+        .sev-high { color: var(--danger); }
+        .sev-medium { color: var(--warning); }
+        .sev-low { color: var(--text-muted); }
+
+        .indicator-details {
+            display: none;
+            padding: 12px 16px;
+            background: #151515;
+            border: 1px solid var(--border);
+            border-top: none;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .attack-technique {
+            margin-bottom: 32px;
+        }
+
+        .attack-technique p {
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .raw-analysis-toggle {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-muted);
+            cursor: pointer;
+            text-decoration: underline;
+            margin-top: 16px;
+            display: inline-block;
+        }
+
+        #raw-analysis-content {
+            display: none;
+            background: #000;
+            padding: 16px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            margin-top: 8px;
+            white-space: pre-wrap;
+            border: 1px solid var(--border);
+        }
+
+        /* Awareness Section */
+        .awareness-section {
+            padding: 48px 24px;
+        }
+
+        .awareness-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            margin-bottom: 48px;
+        }
+
+        .action-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 24px;
+        }
+
+        .action-card h3 {
+            font-size: 14px;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            color: var(--text-primary);
+        }
+
+        .action-card p {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .dos-donts-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 48px;
+        }
+
+        .dos-donts-table th, .dos-donts-table td {
+            border: 1px solid var(--border);
+            padding: 12px 16px;
+            text-align: left;
+        }
+
+        .dos-donts-table th {
+            background: var(--surface);
+            font-size: 12px;
+            text-transform: uppercase;
+            color: var(--text-label);
+        }
+
+        .ref-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .ref-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .ref-icon { color: var(--danger); font-size: 18px; }
+        .ref-text { font-size: 12px; color: var(--text-muted); }
+
+        /* Report Export */
+        .footer-actions {
+            padding: 24px;
+            display: flex;
+            justify-content: center;
+            border-top: 1px solid var(--border);
+        }
+
+        .export-btn {
+            background: var(--bg);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            padding: 12px 24px;
+            font-family: var(--font-mono);
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s;
+        }
+
+        .export-btn:hover {
+            background: var(--accent);
+            color: white;
+        }
+
+        /* Loading Animation */
+        .scanning {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid var(--text-muted);
+            border-top-color: var(--text-primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 1024px) {
+            main { flex-direction: column; }
+            .input-panel, .output-panel { width: 100%; border-right: none; }
+            .input-panel { border-bottom: 1px solid var(--border); }
+            .ref-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">PHISHGUARD</div>
+        <div class="subtitle">Email Threat Analysis Platform</div>
+        <div class="api-key-container">
+            <span class="section-label" style="margin:0">Anthropic Key:</span>
+            <input type="password" id="api-key" class="api-key-input" placeholder="sk-ant-...">
+        </div>
+    </header>
+
+    <main>
+        <!-- Left Panel -->
+        <div class="panel input-panel">
+            <div>
+                <span class="section-label">Email Body Content</span>
+                <textarea id="email-content" placeholder="Paste full email text here...">Subject: URGENT: Your PayPal account has been limited
+
+Dear Customer,
+
+We have detected unusual sign-in activity on your PayPal account.
+Your account access has been temporarily limited.
+
+To restore full access, verify your identity immediately:
+
+http://paypal-secure-verify[.]net/confirm?id=8834
+
+You have 24 hours to complete verification or your account 
+will be permanently suspended.
+
+PayPal Security Team
+paypal-support@secure-accounts[.]info</textarea>
+            </div>
+
+            <div>
+                <span class="section-label">Email Headers (Optional)</span>
+                <textarea id="email-headers" placeholder="Paste headers like 'Return-Path', 'Received', etc."></textarea>
+            </div>
+
+            <button id="analyze-btn" class="analyze-btn">
+                <span>Analyze Email</span>
+            </button>
+            <button id="demo-btn" class="demo-btn">
+                <span>Run Demo (Offline Mode)</span>
+            </button>
+            <p class="disclaimer">Analysis is educational only. No data is stored or transmitted to third parties beyond the AI API call.</p>
+        </div>
+
+        <!-- Right Panel -->
+        <div class="panel output-panel">
+            <div id="terminal-output"></div>
+
+            <div id="results-container">
+                <div id="verdict-banner" class="verdict-banner">PENDING</div>
+                
+                <div class="risk-score-container">
+                    <span class="section-label">Threat Level / Risk Score: <span id="risk-score-text">0</span>%</span>
+                    <div class="risk-score-bar">
+                        <div id="risk-score-fill" class="risk-score-fill"></div>
+                    </div>
+                </div>
+
+                <div class="attack-technique">
+                    <span class="section-label">Analysis Summary</span>
+                    <p id="analysis-summary"></p>
+                </div>
+
+                <div class="attack-technique">
+                    <span class="section-label">Attack Methodology</span>
+                    <p id="attack-technique-text"></p>
+                </div>
+
+                <span class="section-label">Identified Threat Indicators</span>
+                <div id="indicators-list" class="indicators-list"></div>
+
+                <div class="attack-technique">
+                    <span class="section-label">Immediate Security Actions</span>
+                    <ul id="actions-list" style="padding-left: 20px; font-size: 14px; color: var(--text-primary);"></ul>
+                </div>
+
+                <div class="attack-technique">
+                    <span class="section-label">Analyst Tip</span>
+                    <p id="analyst-tip" style="font-style: italic; color: var(--accent);"></p>
+                </div>
+
+                <span class="raw-analysis-toggle" onclick="toggleRaw()">View Raw JSON Analysis</span>
+                <pre id="raw-analysis-content"></pre>
+            </div>
+        </div>
+    </main>
+
+    <section class="awareness-section">
+        <span class="section-label" style="text-align: center; margin-bottom: 32px; font-size: 14px;">Post-Analysis Awareness & Prevention</span>
+        
+        <div class="awareness-grid">
+            <div class="action-card">
+                <h3>01. Zero Trust</h3>
+                <p>DO NOT click any links or open attachments. Attackers often use sense of urgency to bypass critical thinking.</p>
+            </div>
+            <div class="action-card">
+                <h3>02. Standard Protocol</h3>
+                <p>Report the email immediately to your IT or Security Operations team. Use the 'Report Phish' button if available.</p>
+            </div>
+            <div class="action-card">
+                <h3>03. Containment</h3>
+                <p>Delete the email from your inbox and trash. Warn colleagues if you believe a campaign is targeting your department.</p>
+            </div>
+        </div>
+
+        <table class="dos-donts-table">
+            <thead>
+                <tr>
+                    <th>Security Do's</th>
+                    <th>Security Don'ts</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Hover over links before clicking to check the real URL</td>
+                    <td>Never click links in unexpected urgent emails</td>
+                </tr>
+                <tr>
+                    <td>Verify sender email address carefully (not just display name)</td>
+                    <td>Never share OTPs, passwords, or banking details via email</td>
+                </tr>
+                <tr>
+                    <td>Call the company directly if an email asks for urgent action</td>
+                    <td>Never open attachments from unknown senders</td>
+                </tr>
+                <tr>
+                    <td>Report suspicious emails to your IT/security team</td>
+                    <td>Never assume an email is safe because it looks professional</td>
+                </tr>
+                <tr>
+                    <td>Check for HTTPS on any site before entering credentials</td>
+                    <td>Never reply to suspicious emails — even to "unsubscribe"</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <span class="section-label">Top 8 Phishing Red Flags</span>
+        <div class="ref-grid">
+            <div class="ref-item"><span class="ref-icon">⚠</span><span class="ref-text">Spoofed/Lookalike Domains</span></div>
+            <div class="ref-item"><span class="ref-icon">⚠</span><span class="ref-text">Urgency & Fear Tactics</span></div>
+            <div class="ref-item"><span class="ref-icon">⚠</span><span class="ref-text">Generic Greetings</span></div>
+            <div class="ref-item"><span class="ref-icon">⚠</span><span class="ref-text">Grammar & Spelling Errors</span></div>
+            <div class="ref-item"><span class="ref-icon">⚠</span><span class="ref-text">Unexpected Attachments</span></div>
+            <div class="ref-item"><span class="ref-icon">⚠</span><span class="ref-text">Asks for Credentials/OTP</span></div>
+            <div class="ref-item"><span class="ref-icon">⚠</span><span class="ref-text">Shortened/Hidden URLs</span></div>
+            <div class="ref-item"><span class="ref-icon">⚠</span><span class="ref-text">Name/Email Mismatch</span></div>
+        </div>
+    </section>
+
+    <div class="footer-actions">
+        <button id="export-btn" class="export-btn" style="display: none;">Download Awareness Report (.txt)</button>
+    </div>
+
+    <script>
+        const emailContent = document.getElementById('email-content');
+        const emailHeaders = document.getElementById('email-headers');
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const demoBtn = document.getElementById('demo-btn');
+        const terminalOutput = document.getElementById('terminal-output');
+        const resultsContainer = document.getElementById('results-container');
+        const exportBtn = document.getElementById('export-btn');
+        const apiKeyInput = document.getElementById('api-key');
+
+        let lastAnalysisResult = null;
+
+        // Auto-resize textareas
+        function autoResize(el) {
+            el.style.height = 'auto';
+            el.style.height = el.scrollHeight + 'px';
+        }
+
+        [emailContent, emailHeaders].forEach(ta => {
+            ta.addEventListener('input', () => autoResize(ta));
+            autoResize(ta);
+        });
+
+        function toggleRaw() {
+            const content = document.getElementById('raw-analysis-content');
+            content.style.display = content.style.display === 'block' ? 'none' : 'block';
+        }
+
+        async function runTerminalSimulation() {
+            terminalOutput.style.display = 'block';
+            resultsContainer.style.display = 'none';
+            exportBtn.style.display = 'none';
+            terminalOutput.innerHTML = '';
+            
+            const lines = [
+                '> Parsing email structure...',
+                '> Checking sender domain...',
+                '> Scanning for urgency triggers...',
+                '> Analyzing URL patterns...',
+                '> Running threat classification...',
+                '> Done.'
+            ];
+
+            for (const line of lines) {
+                const div = document.createElement('div');
+                div.className = 'terminal-line';
+                div.textContent = line;
+                terminalOutput.appendChild(div);
+                await new Promise(r => setTimeout(r, 400));
+            }
+        }
+
+        analyzeBtn.addEventListener('click', async () => {
+            const apiKey = apiKeyInput.value.trim();
+            if (!apiKey) {
+                alert('Please enter an Anthropic API Key to perform analysis.');
+                return;
+            }
+
+            const content = emailContent.value.trim();
+            const headers = emailHeaders.value.trim();
+
+            if (!content) {
+                alert('Please paste email content first.');
+                return;
+            }
+
+            // Special handling for Demo Key
+            if (apiKey === 'PHISHGUARD-DEMO-2026') {
+                analyzeBtn.disabled = true;
+                analyzeBtn.innerHTML = '<span class="scanning"></span><span>Analyzing...</span>';
+                await runTerminalSimulation();
+                lastAnalysisResult = mockData;
+                displayResults(mockData);
+                analyzeBtn.disabled = false;
+                analyzeBtn.innerHTML = '<span>Analyze Email</span>';
+                return;
+            }
+
+            analyzeBtn.disabled = true;
+            analyzeBtn.innerHTML = '<span class="scanning"></span><span>Analyzing...</span>';
+
+            await runTerminalSimulation();
+
+            try {
+                const response = await fetch('https://api.anthropic.com/v1/messages', {
+                    method: 'POST',
+                    headers: {
+                        'x-api-key': apiKey,
+                        'anthropic-version': '2023-06-01',
+                        'content-type': 'application/json',
+                        'dangerously-allow-browser': 'true'
+                    },
+                    body: JSON.stringify({
+                        model: 'claude-3-5-sonnet-20241022', // Updated to a stable valid model ID
+                        max_tokens: 1500,
+                        messages: [
+                            {
+                                role: 'user',
+                                content: `You are a cybersecurity analyst specializing in phishing detection. 
+Analyze the provided email and return ONLY valid JSON with this structure:
+{
+  "verdict": "SAFE" | "SUSPICIOUS" | "PHISHING",
+  "risk_score": 0-100,
+  "summary": "one sentence plain English summary",
+  "attack_technique": "plain English explanation of how this attack works",
+  "indicators": [
+    {
+      "name": "indicator name",
+      "severity": "High" | "Medium" | "Low",
+      "found": true | false,
+      "explanation": "one sentence"
+    }
+  ],
+  "immediate_actions": ["action 1", "action 2", "action 3"],
+  "employee_tip": "one practical tip for non-technical users"
+}
+No markdown. No text outside the JSON.
+
+EMAIL CONTENT:
+${content}
+
+EMAIL HEADERS:
+${headers}`
+                            }
+                        ]
+                    })
+                });
+
+                const data = await response.json();
+                const result = JSON.parse(data.content[0].text);
+                lastAnalysisResult = result;
+                displayResults(result);
+            } catch (error) {
+                console.error(error);
+                terminalOutput.innerHTML += `<div class="terminal-line" style="color:var(--danger)">ERROR: Analysis failed. Check console and API key.</div>`;
+            } finally {
+                analyzeBtn.disabled = false;
+                analyzeBtn.innerHTML = '<span>Analyze Email</span>';
+            }
+        });
+
+        // Demo Data
+        const mockData = {
+            verdict: "PHISHING",
+            risk_score: 94,
+            summary: "Highly sophisticated spear-phishing attempt targeting credential theft via a lookalike PayPal domain.",
+            attack_technique: "This attack uses 'Urgency' and 'Authority' triggers. It directs users to a Punycode-spoofed domain that mimics the PayPal login interface to capture credentials and 2FA codes.",
+            indicators: [
+                { name: "Sender Mismatch", severity: "High", found: true, explanation: "The display name 'PayPal Support' does not match the actual sender domain 'secure-accounts.info'." },
+                { name: "Urgent Call to Action", severity: "Medium", found: true, explanation: "Language like 'verify immediately' or 'permanently suspended' is designed to induce panic." },
+                { name: "Suspicious Link", severity: "High", found: true, explanation: "The URL paypal-secure-verify[.]net is a registered lookalike domain, not the official paypal.com." },
+                { name: "Hidden Redirects", severity: "Medium", found: true, explanation: "The email headers indicate the link passes through multiple untrusted tracking redirects." }
+            ],
+            immediate_actions: [
+                "Do not click any links or download attachments.",
+                "Mark this email as Phishing in your mail client.",
+                "Report the malicious URL to Google Safe Browsing and PhishTank.",
+                "Rotate your PayPal password and enable Hardware MFA (Security Key)."
+            ],
+            employee_tip: "Always check the browser's address bar. Redirects can look real, but the domain name never lies. 'paypal-security.com' is NOT 'paypal.com'."
+        };
+
+        demoBtn.addEventListener('click', async () => {
+            demoBtn.disabled = true;
+            demoBtn.style.opacity = '0.5';
+            
+            await runTerminalSimulation();
+            
+            lastAnalysisResult = mockData;
+            displayResults(mockData);
+            
+            demoBtn.disabled = false;
+            demoBtn.style.opacity = '1';
+        });
+
+        function displayResults(data) {
+            terminalOutput.style.display = 'none';
+            resultsContainer.style.display = 'block';
+            exportBtn.style.display = 'block';
+
+            // Verdict
+            const banner = document.getElementById('verdict-banner');
+            banner.textContent = data.verdict;
+            banner.className = 'verdict-banner ' + (
+                data.verdict === 'PHISHING' ? 'verdict-phishing' : 
+                (data.verdict === 'SUSPICIOUS' ? 'verdict-suspicious' : 'verdict-safe')
+            );
+
+            // Risk Score
+            document.getElementById('risk-score-text').textContent = data.risk_score;
+            const fill = document.getElementById('risk-score-fill');
+            fill.style.width = data.risk_score + '%';
+            fill.style.backgroundColor = data.risk_score > 70 ? 'var(--danger)' : (data.risk_score > 30 ? 'var(--warning)' : 'var(--success)');
+
+            // Summary & Technique
+            document.getElementById('analysis-summary').textContent = data.summary;
+            document.getElementById('attack-technique-text').textContent = data.attack_technique;
+
+            // Indicators
+            const list = document.getElementById('indicators-list');
+            list.innerHTML = '';
+            data.indicators.filter(i => i.found).forEach((ind, index) => {
+                const row = document.createElement('div');
+                row.className = 'indicator-row';
+                row.innerHTML = `
+                    <div class="indicator-icon">⚠</div>
+                    <div class="indicator-name">${ind.name}</div>
+                    <div class="severity-badge sev-${ind.severity.toLowerCase()}">${ind.severity}</div>
+                `;
+                
+                const details = document.createElement('div');
+                details.className = 'indicator-details';
+                details.textContent = ind.explanation;
+
+                row.onclick = () => {
+                    const isVisible = details.style.display === 'block';
+                    details.style.display = isVisible ? 'none' : 'block';
+                };
+
+                list.appendChild(row);
+                list.appendChild(details);
+
+                setTimeout(() => row.classList.add('reveal'), index * 50);
+            });
+
+            // Actions
+            const actionsList = document.getElementById('actions-list');
+            actionsList.innerHTML = '';
+            data.immediate_actions.forEach(action => {
+                const li = document.createElement('li');
+                li.textContent = action;
+                actionsList.appendChild(li);
+            });
+
+            // Tip
+            document.getElementById('analyst-tip').textContent = `💡 ${data.employee_tip}`;
+
+            // Raw
+            document.getElementById('raw-analysis-content').textContent = JSON.stringify(data, null, 2);
+        }
+
+        exportBtn.addEventListener('click', () => {
+            if (!lastAnalysisResult) return;
+
+            const content = `PHISHGUARD SECURITY ANALYSIS REPORT
+--------------------------------------
+Date: ${new Date().toLocaleString()}
+Verdict: ${lastAnalysisResult.verdict}
+Risk Score: ${lastAnalysisResult.risk_score}/100
+
+Summary:
+${lastAnalysisResult.summary}
+
+Attack Methodology:
+${lastAnalysisResult.attack_technique}
+
+Detected Indicators:
+${lastAnalysisResult.indicators.filter(i => i.found).map(i => `- [${i.severity}] ${i.name}: ${i.explanation}`).join('\n')}
+
+Immediate Security Recommendations:
+${lastAnalysisResult.immediate_actions.map(a => `- ${a}`).join('\n')}
+
+Employee Awareness Tip:
+${lastAnalysisResult.employee_tip}
+
+--------------------------------------
+PREVENTION GUIDELINES:
+1. DO NOT click links in unexpected emails.
+2. Verify sender addresses manually.
+3. Report suspicious activity to IT/Security.
+4. Use MFA on all accounts.
+--------------------------------------
+Generated by PhishGuard Awareness Tool`;
+
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `PhishGuard_Report_${dataToFileName(new Date())}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        function dataToFileName(date) {
+            return date.toISOString().split('T')[0] + '_' + date.getHours() + '-' + date.getMinutes();
+        }
+    </script>
+</body>
+</html>
